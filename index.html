@@ -107,6 +107,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #ovl{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,var(--sb));display:block;border-radius:9px;box-shadow:0 0 0 2px #d8def5,0 0 0 3px #000a,0 8px 20px #000a}
 #pad{position:absolute;left:max(14px,var(--sl));bottom:max(14px,var(--sb));width:132px;height:132px;pointer-events:auto;touch-action:none}
 #pad button{position:absolute;width:44px;height:44px;border-radius:10px;border:2px solid #d8def588;background:#0b1c5ccc;color:#fff;font:800 18px Nunito,sans-serif;display:flex;align-items:center;justify-content:center;padding:0}
+#pad.secret button{border-color:#ffe08a;box-shadow:0 0 10px #ffd04a88;animation:padglow 1.6s ease-in-out infinite}@keyframes padglow{50%{box-shadow:0 0 18px #ffd04acc}}
 #pad .u{left:44px;top:0}#pad .d{left:44px;top:88px}#pad .l{left:0;top:44px}#pad .r{left:88px;top:44px}
 #btns{position:absolute;right:max(14px,var(--sr));bottom:max(14px,var(--sb));display:grid;grid-template-columns:repeat(2,56px);gap:10px;pointer-events:auto;touch-action:none}
 #btns button{width:56px;height:56px;border-radius:50%;border:2px solid #d8def5;background:radial-gradient(circle at 35% 30%,#3a64d8,#0b1c5c);color:#fff;font:800 18px Nunito,sans-serif;box-shadow:0 4px 12px #0008;padding:0}
@@ -2725,11 +2726,30 @@ function glowFrame(){
   for(const l of FLD.glow || []){ const n = .5 + .5 * Math.sin(t * 13 + l.ph) * Math.sin(t * 7.3 + l.ph * 2); list.push({u: l.u, v: l.v, r: l.r * (1 + l.flick * .05 * n), i: l.i * (1 - l.flick * .3 + l.flick * .3 * n), c: l.c}); }
   setGlow(th === 'dungeon' ? FLD.dst.amb.map(v => v * .8) : [.94, .9, .86], list);
 }
+/* aux abords d'un secret (passage caché ou trésor à moins de 4 cases), la croix apparaît pour avancer pas à pas */
+function nearSecret(px, py, R){
+  const fzv = rd.fz(); if(fzv >= 30) return false;
+  const zm = rd.zmap(), mp = FLD.map || rd.map();
+  for(let y = Math.max(0, py - R); y <= Math.min(FH - 1, py + R); y++) for(let x = Math.max(0, px - R); x <= Math.min(FW - 1, px + R); x++){
+    if(Math.abs(x - px) + Math.abs(y - py) > R) continue;
+    const i = y * FW + x, c = zm[i];
+    if(isSecret(c, fzv) || (LOOK_BLOCK.has(mp[i]) && (c === 0 || c === 1))) return true;
+  }
+  return false;
+}
+function secretPad(px, py){
+  const k = rd.fz() + ':' + px + ',' + py + ':' + hasOverlay();
+  if(FLD._spk === k) return; FLD._spk = k;
+  const was = $('#pad').classList.contains('secret');
+  const on = !hasOverlay() && nearSecret(px, py, was ? 6 : 4);   /* apparaît à 4 cases, disparaît au-delà de 6 */
+  const pad = $('#pad'); pad.classList.toggle('hidden', !on); pad.classList.toggle('secret', on);
+}
 function fieldFrame(dt){
   FLD.t += dt;
   glowFrame();
   const h = FLD.hero; if(!h) return;
   const px = rd.px(), py = rd.py(), w = cw(px, py);
+  secretPad(px, py);
   const dx = w.x - h.position.x, dz = w.z - h.position.z, d = Math.hypot(dx, dz);
   /* rythme réel du jeu : temps moyen entre deux cases */
   const now = performance.now();
@@ -3647,7 +3667,7 @@ function setMode(m){
   $('#labels').classList.toggle('hidden', m !== 'field');
   TXT.classList.toggle('hidden', m !== 'text');
   if(m !== 'text') WM.cv.classList.add('hidden');
-  $('#pad').classList.toggle('hidden', m !== 'text');
+  $('#pad').classList.toggle('hidden', m !== 'text'); $('#pad').classList.remove('secret'); FLD._spk = '';
   $('#btns').classList.toggle('hidden', m === 'battle');
   $('#btns').classList.toggle('field', m === 'field');
   if(m !== 'field'){ OVL.classList.add('hidden'); closeAmb(); AMB.pending = null; }
