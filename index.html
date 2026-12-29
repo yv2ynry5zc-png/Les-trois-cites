@@ -122,8 +122,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bme{position:absolute;right:max(10px,var(--sr));bottom:max(8px,var(--sb));min-width:230px;font-size:15px}
 #bmsg2{position:absolute;top:max(8px,var(--st));left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 2 * (max(10px,var(--sl),var(--sr)) + 175px)));min-width:240px;text-align:center;font-size:19px;white-space:pre-line;padding:10px 18px}
 #bcmd .list button{font-size:19px;min-height:44px}
+#bcmd .list button small{font-size:13px;opacity:.75;margin-left:4px}
+#bcmd .list button.off{opacity:.45}
+#bcmd .list button.back{background:#ffffff14;font-size:16px;min-height:38px}
 #bme{font-size:17px}
-@media (max-width:600px){#bmsg2{top:calc(max(8px,var(--st)) + 74px);max-width:calc(100% - 24px);width:calc(100% - 24px)}#bme{min-width:0;left:auto;width:200px}#bcmd{min-width:0;width:150px}}
+@media (max-width:600px){#bmsg2{top:calc(max(8px,var(--st)) + 74px);max-width:calc(100% - 24px);width:calc(100% - 24px)}#bme{min-width:0;left:auto;width:200px}#bcmd{min-width:0;width:150px}#bcmd.sub{width:168px}#bcmd.sub .list button small{display:block;margin-left:0;line-height:1.1}#bcmd.sub .list button{font-size:17px}}
 #wmap{position:absolute;inset:0;width:100%;height:100%;display:block}
 #tlist input{font:800 18px Nunito,sans-serif;padding:10px 12px;border-radius:8px;border:2px solid var(--edge);background:#061440;color:#fff;width:100%;min-height:44px;text-transform:uppercase;letter-spacing:.06em}
 #tlist .hint{color:var(--dim);font-size:13px;margin:4px 2px 6px}
@@ -2875,7 +2878,7 @@ canvas.addEventListener('pointerdown', e => {
     }
     const tx = best ? best.x : gx, ty = best ? best.y : gy;
     walkTo(tx, ty); tapFx(e.clientX, e.clientY);
-  } else if(A.mode === 'battle'){ if(!battleCmdsVisible()) press(K.A); }
+  } else if(A.mode === 'battle'){ if(!battleCmdsVisible()) press(K.A); else if($('#bcmdl .back') && !tapBusy){ tapBusy = true; pressAsync(K.B, 4, 6).finally(() => { tapBusy = false; }); } }
 });
 function tapFx(x, y){
   const d = document.createElement('div');
@@ -3556,18 +3559,26 @@ function battleUI(){
   /* commandes */
   const cmd = $('#bcmd'), rows = [];
   for(let y = 9; y <= 12; y++){ const r = txtRow(y); if(r.trim()) rows.push({y, txt: r.slice(1).trim(), sel: cell(y, 0) === 30}); }
-  const ck = rows.map(r => r.txt + r.sel).join('|');
+  /* sous-menu des compétences : coût affiché, compétences trop chères grisées, bouton Retour (= B) */
+  const SKC = {'Coup fort': 100, 'Double coup': 100, 'Lame vitale': 100, 'Tempete': 200};
+  const sub = rows.length && rows.every(r => SKC[r.txt] != null);
+  let tp = 0; if(sub){ for(let y = 13; y <= 16; y++){ const mm = txtRow(y).match(/TP\s+(\d+)/); if(mm && !/Cout|Il faut/.test(txtRow(y))){ tp = +mm[1]; break; } } if(!tp) tp = +((txtRow(7).match(/TP(\d+)/) || [])[1] || 0); }
+  const ck = rows.map(r => r.txt + r.sel).join('|') + (sub ? 'S' + tp : '');
   const vis = battleCmdsVisible();
-  if(cmd._k !== ck + vis){ cmd._k = ck + vis; $('#bcmdl').innerHTML = rows.map(r => `<button class="${r.sel ? 'sel' : ''}" data-y="${r.y}"><span>${esc(r.txt)}</span></button>`).join(''); cmd.classList.toggle('hidden', !vis || !rows.length); }
+  if(cmd._k !== ck + vis){ cmd._k = ck + vis;
+    $('#bcmdl').innerHTML = rows.map(r => sub ? `<button class="${r.sel ? 'sel' : ''}${tp < SKC[r.txt] ? ' off' : ''}" data-y="${r.y}"><span>${esc(r.txt)} <small>${SKC[r.txt]} TP</small></span></button>` : `<button class="${r.sel ? 'sel' : ''}" data-y="${r.y}"><span>${esc(r.txt)}</span></button>`).join('')
+      + (sub ? '<button class="back" data-back="1"><span>Retour</span></button>' : '');
+    cmd.classList.toggle('sub', !!sub); cmd.classList.toggle('hidden', !vis || !rows.length); }
   /* héros */
   const me = $('#bme'); const hk = txtRow(6) + txtRow(7) + rd.hp();
   if(me._k !== hk){ me._k = hk; const hp = rd.hp(), mh2 = maxhpOf(); me.innerHTML = `<div style="display:flex;justify-content:space-between"><b>${esc(rd.name())}</b><span>Nv ${rd.lvl()}</span></div><div>${esc(txtRow(7).trim() || ('PV ' + hp + '/' + mh2))}</div><div class="bar" style="width:100%"><i style="width:${Math.min(100, hp / mh2 * 100)}%"></i></div>`; }
 }
-$('#bmsg2').addEventListener('pointerdown', e => { e.stopPropagation(); audioStart(); if(!battleCmdsVisible()) press(K.A); });
-$('#battle').addEventListener('pointerdown', e => { if(e.target.closest('#bcmd')) return; audioStart(); if(A.mode === 'battle' && !battleCmdsVisible() && !e.defaultPrevented) press(K.A); });
+$('#bmsg2').addEventListener('pointerdown', e => { e.stopPropagation(); audioStart(); if(!battleCmdsVisible()) press(K.A); else if($('#bcmdl .back') && !tapBusy){ tapBusy = true; pressAsync(K.B, 4, 6).finally(() => { tapBusy = false; }); } });
+$('#battle').addEventListener('pointerdown', e => { if(e.target.closest('#bcmd')) return; audioStart(); if(A.mode !== 'battle' || e.defaultPrevented) return; if(!battleCmdsVisible()) press(K.A); else if($('#bcmdl .back') && !tapBusy){ tapBusy = true; pressAsync(K.B, 4, 6).finally(() => { tapBusy = false; }); } });
 $('#bcmdl').addEventListener('pointerdown', async e => {
   e.stopPropagation(); audioStart();
   const b = e.target.closest('button'); if(!b || tapBusy) return;
+  if(b.dataset.back){ tapBusy = true; try{ await pressAsync(K.B, 4, 6); } finally { tapBusy = false; } return; }
   const row = +b.dataset.y; tapBusy = true;
   try{
     let guard = 0;
