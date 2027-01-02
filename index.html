@@ -1884,7 +1884,7 @@ function spawnAmbient(){
   for(const d of defs){
     if(!cells.length) break;
     const [x, y] = cells.splice(Math.floor(rr() * cells.length), 1)[0];
-    const g = humanoid(d.look); const w = cw(x, y); g.position.set(w.x, 0, w.z); g.userData.ph = rr() * 6; live.add(g);
+    const g = humanoid(d.look); const w = cw(x, y); g.position.set(w.x, groundY(w.x, w.z), w.z); g.userData.ph = rr() * 6; live.add(g);
     const b = blob(.36); b.position.set(w.x, .02, w.z); live.add(b);
     const badge = document.createElement('button'); badge.className = 'badge talk'; badge.setAttribute('aria-label', d.name);
     badge.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><circle cx="8" cy="10.5" r="1.4" fill="#16348a"/><circle cx="12" cy="10.5" r="1.4" fill="#16348a"/><circle cx="16" cy="10.5" r="1.4" fill="#16348a"/></svg>';
@@ -1917,7 +1917,7 @@ function ambientTick(dt){
         if(Math.abs(a.x - hx) + Math.abs(a.y - hy) <= 2) a.g.rotation.y += ((ty - a.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * .1;
       }
     }
-    a.b.position.set(a.g.position.x, .02, a.g.position.z);
+    { const gy = groundY(a.g.position.x, a.g.position.z); a.g.position.y = gy; a.b.position.set(a.g.position.x, gy + .02, a.g.position.z); }   /* suit le relief (plateaux, rampes, ponts) */
   }
   /* on parle dès qu'on est à côté */
   const p = AMB.pending;
